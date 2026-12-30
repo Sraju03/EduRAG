@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import * as store from '../lib/documentStore'
 import type { DocumentRecord } from '../lib/types'
+import { LetterG } from 'lucide-react'
 
 export function useDocuments() {
   const [items, setItems] = useState<DocumentRecord[]>([])
@@ -17,7 +18,11 @@ export function useDocuments() {
   }, [])
 
   const save = useCallback(async (doc: DocumentRecord) => {
+    console.log(doc,"doc test punda varuviyaa?");
+    
     await store.saveDocument(doc)
+    console.log(items,"doc items");
+    
     setItems((all) => [doc, ...all])
   }, [])
 
