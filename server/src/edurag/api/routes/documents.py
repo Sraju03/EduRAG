@@ -33,20 +33,20 @@ async def upload_document(
     final_path = None
 
     try:
-        # 1. Check filename.
+        # 1. Validate filename
         if not file.filename:
             raise HTTPException(
                 status_code=400,
                 detail="Filename is required.",
             )
 
-        # 2. Check extension before writing.
-        extension = Path(
+        original_filename = Path(
             file.filename.replace("\\", "/")
-        ).suffix.lower()
+        ).name
 
-        # The validation service checks the allowlist.
-        # 3. Prepare storage.
+        extension = Path(original_filename).suffix.lower()
+
+        # 2. Prepare storage
         STORAGE_DIR.mkdir(
             parents=True,
             exist_ok=True,
@@ -59,11 +59,12 @@ async def upload_document(
         final_filename = f"{document_id}{extension}"
         final_path = STORAGE_DIR / final_filename
 
-        # 4. Stream file to temporary storage.
+        # 3. Stream file to temporary storage
         file_size = 0
         checksum = hashlib.sha256()
 
         with temporary_path.open("wb") as buffer:
+
             while True:
                 chunk = await file.read(CHUNK_SIZE)
 
@@ -87,31 +88,34 @@ async def upload_document(
                 detail="Uploaded file is empty.",
             )
 
-        # 5. Validate actual document content.
+        # 4. Validate actual document content
         try:
             extension = validate_document(
                 file_path=temporary_path,
-                filename=file.filename,
+                filename=original_filename,
             )
+
         except ValueError as exc:
             raise HTTPException(
                 status_code=400,
                 detail=str(exc),
             ) from exc
 
-        # 6. Move file to permanent storage.
+        # 5. Move file to permanent storage
+        # Use the validated extension
+        final_filename = f"{document_id}{extension}"
+        final_path = STORAGE_DIR / final_filename
+
         temporary_path.replace(final_path)
         temporary_path = None
 
-        # 7. Prepare MongoDB record.
+        # 6. Prepare MongoDB record
         now = datetime.now(timezone.utc)
 
         document_record = {
             "document_id": document_id,
             "filename": final_filename,
-            "original_filename": Path(
-                file.filename.replace("\\", "/")
-            ).name,
+            "original_filename": original_filename,
             "file_extension": extension,
             "content_type": file.content_type,
             "file_size": file_size,
@@ -125,28 +129,31 @@ async def upload_document(
             "updated_at": now,
         }
 
-        # 8. Save metadata in MongoDB.
-        
+        # 7. Save metadata in MongoDB
         database = await mongodb.get_database()
-        
 
         result = await database.documents.insert_one(
             document_record
         )
-        
 
-        document_record["_id"] = str(result.inserted_id)
-
+        # 8. Return frontend-compatible response
         return {
             "message": "Document uploaded successfully.",
-            "document": document_record,
+            "document": {
+                "id": document_id,
+                "name": original_filename,
+                "size": file_size,
+                "uploadedAt": int(
+                    now.timestamp() * 1000
+                ),
+            },
         }
 
     except HTTPException:
         raise
 
     except PyMongoError as exc:
-        # If database insertion fails, remove the stored file.
+
         if final_path and final_path.exists():
             final_path.unlink()
 
@@ -156,12 +163,17 @@ async def upload_document(
         ) from exc
 
     except OSError as exc:
+
+        if final_path and final_path.exists():
+            final_path.unlink()
+
         raise HTTPException(
             status_code=500,
             detail="File storage operation failed.",
         ) from exc
 
     finally:
+
         if temporary_path and temporary_path.exists():
             temporary_path.unlink()
 
