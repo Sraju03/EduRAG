@@ -212,7 +212,7 @@ def display_extracted_content(results: list):
 
 def save_extracted_content(results: list):
 
-    output_folder = PROJECT_ROOT / "data" / "processed"
+    output_folder = PROJECT_ROOT / "data" / "processed" / "extraction"
 
     output_folder.mkdir(
         parents=True,
