@@ -22,7 +22,6 @@ export function useFileDrop(onFiles: (files: File[]) => void) {
       if (!hasFiles(e)) return
       depth = 0
       setDragging(false)
-      console.log(e.dataTransfer!.files,"files");
       
       onFiles(Array.from(e.dataTransfer!.files))
     }

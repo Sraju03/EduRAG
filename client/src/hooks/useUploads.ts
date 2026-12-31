@@ -33,7 +33,7 @@ export function useUploads(saveDocument: (doc: DocumentRecord) => Promise<void>)
           onProgress: (progress) => patch(id, { progress }),
         })
         if (controller.signal.aborted) return
-        console.log({id, name: file.name, size: file.size, uploadedAt: Date.now(), file }, "savdoc");
+
         
         await saveDocument({ id, name: file.name, size: file.size, uploadedAt: Date.now(), file })
         patch(id, { status: 'done', progress: 100 })
@@ -51,7 +51,7 @@ export function useUploads(saveDocument: (doc: DocumentRecord) => Promise<void>)
   /** Starts uploading and returns the new ids, in order. */
   const add = useCallback(
     (files: File[]): string[] => {
-      console.log(files, "files3");      
+         
       const added = files.map((file): UploadItem => {
         const error = validateFile(file)
         const base = { id: newId(), file, progress: 0 }
@@ -59,7 +59,7 @@ export function useUploads(saveDocument: (doc: DocumentRecord) => Promise<void>)
       })
       setItems((all) => [...added, ...all])
       added.filter((i) => i.status === 'uploading').forEach((i) => void start(i.id, i.file))
-      console.log(added,"added");
+  
       
       return added.map((i) => i.id)
     },

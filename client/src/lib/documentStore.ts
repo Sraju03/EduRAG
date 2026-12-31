@@ -10,17 +10,17 @@ export async function listDocuments(): Promise<DocumentRecord[]> {
     throw new Error('Failed to fetch documents')
   }
 
-  return response.json()
+  const data = await response.json()
+
+  return data.documents
 }
 
 export async function saveDocument(
   doc: DocumentRecord
 ): Promise<void> {
 
-  // Create multipart form data
   const formData = new FormData()
 
-  // Append actual file
   formData.append(
     'file',
     doc.file,

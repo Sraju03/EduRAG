@@ -18,11 +18,7 @@ export function useDocuments() {
   }, [])
 
   const save = useCallback(async (doc: DocumentRecord) => {
-    console.log(doc,"doc test punda varuviyaa?");
-    
-    await store.saveDocument(doc)
-    console.log(items,"doc items");
-    
+    await store.saveDocument(doc) 
     setItems((all) => [doc, ...all])
   }, [])
 
