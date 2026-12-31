@@ -22,6 +22,7 @@ export function useFileDrop(onFiles: (files: File[]) => void) {
       if (!hasFiles(e)) return
       depth = 0
       setDragging(false)
+      
       onFiles(Array.from(e.dataTransfer!.files))
     }
     window.addEventListener('dragenter', enter)

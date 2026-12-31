@@ -178,3 +178,145 @@ async def upload_document(
             temporary_path.unlink()
 
         await file.close()
+
+
+
+@router.get("/")
+async def get_documents():
+    try:
+        # 1. Get MongoDB database
+        database = await mongodb.get_database()
+
+        # 2. Fetch all documents from MongoDB
+        cursor = database.documents.find(
+            {},
+            {
+                "_id": 0,  # Exclude MongoDB ObjectId
+            }
+        ).sort("created_at", -1)
+
+        documents = await cursor.to_list(length=None)
+
+        # 3. Format documents for frontend
+        response = []
+
+        for doc in documents:
+            response.append({
+                "id": doc["document_id"],
+                "name": doc["original_filename"],
+                "size": doc["file_size"],
+                "uploadedAt": int(
+                    doc["created_at"].timestamp() * 1000
+                ),
+                "status": doc["status"],
+                "processingStage": doc["processing_stage"],
+            })
+
+        return {
+            "documents": response,
+            "total": len(response),
+        }
+
+    except PyMongoError as exc:
+        raise HTTPException(
+            status_code=500,
+            detail="Could not retrieve documents.",
+        ) from exc
+
+
+
+@router.delete("/{document_id}")
+async def delete_document(document_id: str):
+    try:
+        # 1. Get database
+        database = await mongodb.get_database()
+
+        # 2. Find document in MongoDB
+        document = await database.documents.find_one(
+            {"document_id": document_id}
+        )
+
+        if not document:
+            raise HTTPException(
+                status_code=404,
+                detail="Document not found.",
+            )
+
+        # 3. Get file path
+        file_path = PROJECT_ROOT / document["storage_path"]
+
+        # 4. Delete metadata from MongoDB
+        await database.documents.delete_one(
+            {"document_id": document_id}
+        )
+
+        # 5. Delete actual file from storage
+        if file_path.exists():
+            file_path.unlink()
+
+        return {
+            "message": "Document deleted successfully.",
+            "document_id": document_id,
+        }
+
+    except HTTPException:
+        raise
+
+    except PyMongoError as exc:
+        raise HTTPException(
+            status_code=500,
+            detail="Could not delete document from database.",
+        ) from exc
+
+    except OSError as exc:
+        raise HTTPException(
+            status_code=500,
+            detail="Could not delete document from storage.",
+        ) from exc
+
+# -------------------------------DELETE ALL DOCUMENT FROM DB AND DATA/RAW-----------------------------
+
+@router.delete("/")
+async def delete_all_documents():
+    try:
+        # 1. Get database
+        database = await mongodb.get_database()
+
+        # 2. Retrieve all document records
+        cursor = database.documents.find(
+            {},
+            {"storage_path": 1}
+        )
+
+        documents = await cursor.to_list(length=None)
+
+        # 3. Delete physical files
+        for document in documents:
+
+            storage_path = document.get("storage_path")
+
+            if storage_path:
+                file_path = PROJECT_ROOT / storage_path
+
+                if file_path.exists():
+                    file_path.unlink()
+
+        # 4. Delete all records from MongoDB
+        result = await database.documents.delete_many({})
+
+        return {
+            "message": "All documents deleted successfully.",
+            "deleted_count": result.deleted_count,
+        }
+
+    except PyMongoError as exc:
+        raise HTTPException(
+            status_code=500,
+            detail="Could not delete documents from database.",
+        ) from exc
+
+    except OSError as exc:
+        raise HTTPException(
+            status_code=500,
+            detail="Could not delete documents from storage.",
+        ) from exc

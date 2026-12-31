@@ -1,35 +1,72 @@
+
 import type { DocumentRecord } from './types'
 
-/**
- * Keeps uploaded files in the browser (IndexedDB) so they survive a reload.
- * To use a backend, reimplement these four functions with API calls.
- */
-const STORE = 'documents'
-let connection: Promise<IDBDatabase> | undefined
+const API_URL = 'http://localhost:8000/api/documents'
 
-function open() {
-  connection ??= new Promise((resolve, reject) => {
-    const request = indexedDB.open('edurag', 1)
-    request.onupgradeneeded = () => request.result.createObjectStore(STORE, { keyPath: 'id' })
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => {
-      connection = undefined
-      reject(request.error)
+export async function listDocuments(): Promise<DocumentRecord[]> {
+  const response = await fetch(API_URL)
+
+  if (!response.ok) {
+    throw new Error('Failed to fetch documents')
+  }
+
+  const data = await response.json()
+
+  return data.documents
+}
+
+export async function saveDocument(
+  doc: DocumentRecord
+): Promise<void> {
+
+  const formData = new FormData()
+
+  formData.append(
+    'file',
+    doc.file,
+    doc.name
+  )
+
+  const response = await fetch(
+    `${API_URL}/upload`,
+    {
+      method: 'POST',
+      body: formData,
     }
-  })
-  return connection
+  )
+
+  if (!response.ok) {
+    const error = await response.json()
+
+    throw new Error(
+      error.detail || 'Failed to save document'
+    )
+  }
 }
 
-async function run<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  const tx = (await open()).transaction(STORE, mode)
-  const request = action(tx.objectStore(STORE))
-  return new Promise((resolve, reject) => {
-    tx.oncomplete = () => resolve(request.result)
-    tx.onerror = tx.onabort = () => reject(tx.error)
-  })
+export async function deleteDocument(
+  id: string
+): Promise<void> {
+
+  const response = await fetch(
+    `${API_URL}/${id}`,
+    {
+      method: 'DELETE',
+    }
+  )
+
+  if (!response.ok) {
+    throw new Error('Failed to delete document')
+  }
 }
 
-export const listDocuments = () => run<DocumentRecord[]>('readonly', (s) => s.getAll())
-export const saveDocument = (doc: DocumentRecord) => run('readwrite', (s) => s.put(doc))
-export const deleteDocument = (id: string) => run('readwrite', (s) => s.delete(id))
-export const clearDocuments = () => run('readwrite', (s) => s.clear())
+export async function clearDocuments(): Promise<void> {
+
+  const response = await fetch(API_URL, {
+    method: 'DELETE',
+  })
+
+  if (!response.ok) {
+    throw new Error('Failed to clear documents')
+  }
+}
