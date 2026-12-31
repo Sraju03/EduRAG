@@ -15,6 +15,7 @@ dependencies = [
     "pymupdf>=2.3",
     "pytesseract>=0.3.13",
     "python-multipart>=0.0.37",
+    "tiktoken>=0.14.0",
     "uvicorn[standard]>=0.58.0",
 ]
 
